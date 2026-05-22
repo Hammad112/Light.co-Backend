@@ -1,0 +1,55 @@
+# Docker Compose for local development
+
+version: "3.9"
+
+services:
+  # Local Postgres - optional fallback only. The app now uses Supabase
+  # (see DATABASE_URL in .env). Start this explicitly with:
+  #   docker compose --profile local-db up
+  postgres:
+    image: postgres:16-alpine
+    container_name: light-postgres
+    profiles:
+      - local-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: light_health_content
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: light-backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      ENVIRONMENT: development
+      PORT: 3001
+      API_SECRET_KEY: dev-api-key-change-me
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      CLAUDE_MODEL: claude-sonnet-4-20250514
+      SHOPIFY_STORE_DOMAIN: ${SHOPIFY_STORE_DOMAIN}
+      SHOPIFY_ACCESS_TOKEN: ${SHOPIFY_ACCESS_TOKEN}
+      SHOPIFY_DEFAULT_BLOG_ID: ${SHOPIFY_DEFAULT_BLOG_ID}
+      PIPELINE_ENABLED: "true"
+      QUALITY_GATE_THRESHOLD: 80
+      FRONTEND_URL: http://localhost:3000
+    ports:
+      - "3001:3001"
+    volumes:
+      - .:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 3001 --reload
+    profiles:
+      - with-app
+
+volumes:
+  postgres_data:
